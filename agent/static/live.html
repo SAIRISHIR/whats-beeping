@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live call</title><link rel="stylesheet" href="/style.css">
+<style>
+main{max-width:1160px}
+#verdict{font-size:clamp(32px,6vw,64px);font-weight:650;line-height:1.05;letter-spacing:-.02em;margin:0;min-height:1.05em}
+#detail{color:var(--dim);margin:8px 0 22px;min-height:1.55em}
+body.danger #verdict{color:var(--danger)}body.maybe #verdict{color:var(--tone)}body.battery #verdict{color:var(--calm)}
+canvas{width:100%;height:200px;display:block;background:var(--panel);border-radius:10px}
+.cols{display:grid;grid-template-columns:1fr 200px;gap:32px;margin-top:26px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+#talk p{margin:0 0 12px;max-width:60ch}#talk b{display:block;font-size:14px;font-weight:600;color:var(--dim)}
+#talk .urgent{color:var(--danger)}
+.num{font-size:30px;font-variant-numeric:tabular-nums}.cols aside div{margin-bottom:16px}.cols aside span{display:block;color:var(--dim);font-size:15px}
+form{display:flex;gap:10px;flex-wrap:wrap}[hidden]{display:none!important}
+</style></head><body><main>
+<form id="login"><label for="key" style="align-self:center">View key</label><input id="key" type="password" autocomplete="off"><button>Watch calls</button><span id="err" role="alert" style="align-self:center"></span></form>
+<div id="view" hidden>
+<p id="verdict" aria-live="polite">Waiting for a call</p><p id="detail"></p>
+<canvas id="c" aria-label="Beeps heard over the last 30 seconds"></canvas>
+<div class="cols"><div id="talk"></div><aside>
+<div><b class="num" id="beeps">0</b><span>beeps heard</span></div>
+<div><b class="num" id="ms">–</b><span>median time to start replying (our server)</span></div></aside></div>
+</div></main><script>
+const $=id=>document.getElementById(id),NAMES={smoke:"Smoke alarm",co:"Carbon monoxide",low_battery:"Low battery",unclear:"Unknown beeping",reported:"Danger reported"};
+const SPAN=30;let call,beeps=[],levels=[],ms=[],now=0,seen=0;
+function reset(id){call=id;beeps=[];levels=[];ms=[];now=0;document.body.className="";$("verdict").textContent="Listening";$("detail").textContent="No pattern yet";$("talk").replaceChildren();$("beeps").textContent=0;$("ms").textContent="–"}
+function on(e){if(e.type==="start"){reset(e.call);return}if(e.call!==call)return;
+ if(e.type==="level"){levels.push([e.t,e.v]);if(levels.length>700)levels.shift();now=e.t;seen=performance.now()}
+ if(e.type==="beep"){beeps.push(e);$("beeps").textContent=beeps.length;now=Math.max(now,e.end)}
+ if(e.type==="verdict"){$("verdict").textContent=NAMES[e.kind];$("detail").textContent=e.detail[0].toUpperCase()+e.detail.slice(1);document.body.className={low_battery:"battery",unclear:"maybe"}[e.kind]||"danger"}
+ if(e.type==="latency"){ms.push(e.ms);$("ms").textContent=[...ms].sort((a,b)=>a-b)[ms.length>>1]+" ms"}
+ if(e.type==="agent"||e.type==="caller"){const p=document.createElement("p"),b=document.createElement("b");b.textContent=e.type==="agent"?"Line":"Caller";p.append(b,e.text);if(e.urgent)p.className="urgent";$("talk").prepend(p)}}
+function draw(){requestAnimationFrame(draw);const c=$("c"),r=devicePixelRatio,w=c.clientWidth,h=c.clientHeight;if(!w)return;if(c.width!==w*r){c.width=w*r;c.height=h*r}
+ const g=c.getContext("2d"),css=getComputedStyle(document.body);g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+ const t=now+Math.min((performance.now()-seen)/1000,.3),x=s=>w-(t-s)/SPAN*w;
+ g.fillStyle=css.getPropertyValue("--line");for(const[s,v]of levels)g.fillRect(x(s),h/2-v*h*.42,1.6,Math.max(v*h*.84,1));
+ g.fillStyle=css.getPropertyValue(document.body.className==="danger"?"--danger":"--tone");for(const b of beeps)g.fillRect(x(b.start),h*.12,Math.max((b.end-b.start)/SPAN*w,3),h*.76);
+ g.fillStyle=css.getPropertyValue("--dim");g.font="13px Segoe UI, sans-serif";g.fillText(SPAN+" s ago",10,h-10);g.fillText("now",w-34,h-10)}
+draw();
+$("login").onsubmit=ev=>{ev.preventDefault();const ws=new WebSocket(location.origin.replace("http","ws")+"/watch");let ok=false;
+ ws.onopen=()=>{ws.send($("key").value);setTimeout(()=>{if(ws.readyState===1){ok=true;$("login").hidden=true;$("view").hidden=false}},400)};
+ ws.onmessage=m=>on(JSON.parse(m.data));ws.onclose=()=>{if(ok)setTimeout(()=>$("login").requestSubmit(),1500);else $("err").textContent="That key didn't work."}};
+</script></body></html>

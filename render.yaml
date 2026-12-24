@@ -1,0 +1,12 @@
+# Render blueprint. Pick a plan that doesn't sleep: a sleeping server misses calls.
+services:
+  - type: web
+    name: beep-line
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - {key: TWILIO_AUTH_TOKEN, sync: false}
+      - {key: ANTHROPIC_API_KEY, sync: false}
+      - {key: PUBLIC_HOST, sync: false}
+      - {key: LIVE_KEY, generateValue: true}

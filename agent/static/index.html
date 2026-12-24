@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What's beeping?</title><link rel="stylesheet" href="/style.css">
+<style>
+.sounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.sounds button{text-align:left;padding:16px}
+.sounds b{display:block}.sounds span{color:var(--dim);font-size:15px}
+.sounds svg{display:block;width:100%;height:26px;margin:0 0 12px}.sounds rect{fill:var(--dim)}
+.sounds [aria-pressed=true]{border-color:var(--tone)}.sounds [aria-pressed=true] rect{fill:var(--tone)}
+</style></head><body><main>
+<h1>Something's beeping. Call and let us listen.</h1>
+<p>Hold your phone up to the sound. The line works out the pattern from the raw audio, tells you what it means, and talks you through what to do. No app to install.</p>
+<h2>Test it with these sounds</h2>
+<p class="dim">Play one on a computer and hold your phone near the speaker. Start at low volume: these are loud, and other people may think they're real. Turn off speakerphone and Bluetooth on the phone.</p>
+<div class="sounds" id="sounds"></div>
+<p class="dim" id="status" role="status" style="margin-top:14px"></p>
+<h2>What the patterns mean</h2>
+<p>Three beeps and a pause is smoke. Four beeps and a pause is carbon monoxide. One chirp every minute or so is usually a low battery.</p>
+<p class="dim">This is a hackathon prototype, not a safety device. If an alarm is sounding or you feel ill, get out first and call emergency services.</p>
+</main><script>
+const SOUNDS=[
+ {name:"Smoke alarm",note:"Three beeps, pause. Answer in about 6 seconds.",hz:3100,cycle:4,on:[[0,.5],[1,.5],[2,.5]],view:8},
+ {name:"Carbon monoxide alarm",note:"Four beeps, pause. Answer in about 6 seconds.",hz:3150,cycle:5.7,on:[[0,.1],[.2,.1],[.4,.1],[.6,.1]],view:11.4},
+ {name:"Low battery",note:"One chirp every 30 seconds. Needs two, so allow a minute.",hz:3200,cycle:30,on:[[2,.15]],view:62},
+ {name:"Fridge door",note:"Steady beeping that isn't an alarm. It should say it can't be sure.",hz:2400,cycle:1,on:[[0,.25]],view:8}];
+let ctx,osc,playing=-1;
+const box=document.getElementById("sounds"),status=document.getElementById("status");
+SOUNDS.forEach((s,i)=>{const b=document.createElement("button");b.setAttribute("aria-pressed","false");
+ let r="";for(let c=0;c<s.view;c+=s.cycle)for(const[a,d]of s.on)if(c+a<s.view)r+=`<rect x="${(c+a)/s.view*200}" y="3" width="${Math.max(d/s.view*200,1.5)}" height="20"/>`;
+ b.innerHTML=`<svg viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true">${r}</svg><b>${s.name}</b><span>${s.note}</span>`;
+ b.onclick=()=>play(playing===i?-1:i);box.append(b)});
+function play(i){if(osc){osc.stop();osc=null}playing=i;
+ [...box.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+ if(i<0){status.textContent="Stopped.";return}
+ const s=SOUNDS[i];ctx??=new AudioContext();ctx.resume();osc=ctx.createOscillator();const g=ctx.createGain();
+ osc.frequency.value=s.hz;g.gain.value=0;const t0=ctx.currentTime+.3;
+ for(let c=0;c<300;c+=s.cycle)for(const[a,d]of s.on){const t=t0+c+a;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.005);g.gain.setValueAtTime(.35,t+d-.005);g.gain.linearRampToValueAtTime(0,t+d)}
+ osc.connect(g).connect(ctx.destination);osc.start();osc.stop(t0+300);status.textContent=`Playing: ${s.name}. Press again to stop.`}
+</script></body></html>
