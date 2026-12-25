@@ -9,15 +9,14 @@ Alarms speak in code. Three beeps and a pause means smoke. Four beeps and a paus
 ## How it works
 
 ```mermaid
-flowchart LR
-  P[Caller's phone] <--> T[Twilio number]
-  T -- "Media Streams: raw audio" --> D[Beep detector<br/>signal processing, no AI]
-  T <-- "Conversation Relay: speech to text, text to speech, interruptions" --> A[Call agent]
-  D -- verdict --> A
-  A -- "verdict + conversation" --> C[Claude]
-  C -- "reply, one sentence at a time" --> G[Safety check]
+flowchart TD
+  P["Caller's phone"] <--> T["Twilio number"]
+  T -->|"raw audio<br/>(Media Streams)"| D["Beep detector<br/>our code, no AI"]
+  T <-->|"speech and voice<br/>(Conversation Relay)"| A["Call agent"]
+  D -->|verdict| A
+  A -->|"verdict and<br/>conversation"| C["Claude"]
+  C -->|"one sentence<br/>at a time"| G["Safety check"]
   G --> A
-  A --> L[Live view]
 ```
 
 | Part | Used for |
