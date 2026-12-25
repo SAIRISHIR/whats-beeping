@@ -1,4 +1,4 @@
-# What's beeping? (working title)
+# What's beeping?
 
 **It's 3 am and something is beeping. Call, hold up your phone, and it tells you what it is and what to do.**
 
